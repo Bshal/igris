@@ -4,7 +4,9 @@
 
 Igris is a free, open source web browser that puts the tabs you aren't using to sleep. In our test it used about 60% less memory than other popular browsers. It also blocks ads and trackers. It is one small file (2 MB), with nothing to install and no account.
 
-[**Download Igris for Windows**](../../releases/latest)
+[**Download Igris for Windows**](https://github.com/Bshal/igris/releases/latest/download/Igris.exe)
+
+Open the file and you're browsing. If Windows shows a blue "Windows protected your PC" box, click **More info**, then **Run anyway**. Windows shows it for new apps it doesn't know yet. Only do this for a copy from this page.
 
 ![Igris, a lightweight web browser for Windows: unused tabs go to sleep, memory use drops by half, and a fake file is blocked](docs/demo.gif)
 
@@ -47,7 +49,6 @@ Igris also opens quickly: a simple first page appears in about half a second.
 - **Windows only for now.** Made for Windows 11. It should also run on Windows 10, but that isn't tested yet. [Tell us](../../issues) if you try. There is no Mac or Linux version yet.
 - **Updates take one click.** About once a day Igris asks GitHub if there is a newer version. It sends nothing about you or your browsing, and installs nothing until you click. You can turn this off in the menu.
 - **Not there yet:** extensions.
-- **Windows may warn you** when you open it, because the file isn't signed yet. A checksum is on the download page.
 - **Not an antivirus.** Keep yours on.
 
 ## Contribute

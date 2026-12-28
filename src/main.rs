@@ -75,7 +75,7 @@ pub enum Ev {
     },
     Imported(import::Report),
     /// What the look for a newer Igris found, and whether the person asked for it.
-    Checked(Result<Option<update::Release>, update::Fail>, bool),
+    Checked(Result<Option<update::Version>, update::Fail>, bool),
     Installed(update::Version, Result<(), update::Fail>),
     Barred {
         page: i64,
@@ -111,7 +111,7 @@ pub const WM_PUMP: u32 = WM_APP + 1;
 pub const WM_MAIL: u32 = WM_APP + 2;
 pub enum Mail {
     Imported(import::Report),
-    Checked(Result<Option<update::Release>, update::Fail>, bool),
+    Checked(Result<Option<update::Version>, update::Fail>, bool),
     Installed(update::Version, Result<(), update::Fail>),
     Barred(i64, u32, String),
 }

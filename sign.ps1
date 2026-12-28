@@ -6,8 +6,8 @@
 #   .\sign.ps1 -New                make the key (once, ever)
 #   .\sign.ps1 -Backup key.txt     save a copy protected by a password you choose
 #   .\sign.ps1 -Restore key.txt    bring that copy back, for example on a new PC
-#   .\sign.ps1 -Exe Igris.exe -Version 1.2.3 -Out update.txt     sign a release
-param([switch]$New, [string]$Backup, [string]$Restore, [string]$Exe, [string]$Version, [string]$Out,
+#   .\sign.ps1 -Exe Igris.exe -Version 1.2.3     sign a release: adds a signed note to the end of the file
+param([switch]$New, [string]$Backup, [string]$Restore, [string]$Exe, [string]$Version,
     [string]$Key = "$env:USERPROFILE\.igris\update.key", [string]$Pub = "$PSScriptRoot\res\update.pub")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security, System.Core
@@ -65,10 +65,12 @@ elseif ($Exe) {
     $b = Read-Key
     if ((Get-Public $b) -ne [IO.File]::ReadAllText((Get-Full $Pub)).Trim()) { throw 'this key is not the one Igris trusts (res\update.pub)' }
     $f = Get-Item $Exe
+    $all = [IO.File]::ReadAllBytes($f.FullName)
+    if ([Text.Encoding]::ASCII.GetString($all, [Math]::Max(0, $all.Length - 512), [Math]::Min(512, $all.Length)) -match 'igris-update 1') { throw 'this file is already signed' }
     $text = "igris-update 1`nversion $Version`nsha256 $((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())`nsize $($f.Length)`n"
     $k = [Security.Cryptography.CngKey]::Import($b, [Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
     $e = New-Object Security.Cryptography.ECDsaCng($k); $e.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
     $s = $e.SignData([Text.Encoding]::ASCII.GetBytes($text))
-    [IO.File]::WriteAllText((Get-Full $Out), "${text}sig $(Get-Hex $s)`n")
+    [IO.File]::WriteAllBytes($f.FullName, [byte[]]($all + [Text.Encoding]::ASCII.GetBytes("${text}sig $(Get-Hex $s)`n")))
 }
 else { Get-Content $PSCommandPath -TotalCount 10 | Select-Object -Skip 4 }

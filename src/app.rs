@@ -239,7 +239,7 @@ pub struct App {
     plain: bool,
     risks: Vec<(String, &'static str)>,
     born: Instant,
-    newer: Option<update::Release>,
+    newer: Option<update::Version>,
     /// Looking for, or downloading, an update right now.
     updating: bool,
     /// The new Igris is in place and starts with the next restart.
@@ -957,7 +957,7 @@ impl App {
         RESTART.set(true);
         post(Ev::CloseWindow)
     }
-    /// Looks for a newer Igris on another thread. Only a small note is read; nothing is downloaded yet.
+    /// Looks for a newer Igris on another thread. It only asks for the newest version; nothing is downloaded yet.
     fn look(&mut self, asked: bool) {
         if std::mem::replace(&mut self.updating, true) {
             return;
@@ -2187,7 +2187,7 @@ impl App {
                         if asked || matches!(self.bar, Bar::None) {
                             let s = format!(
                                 "Igris {} is ready. Updating takes a few seconds and keeps your pages.",
-                                update::show(n.version)
+                                update::show(n)
                             );
                             self.show_bar(Bar::Newer, &s, "Update", "Later");
                         }
@@ -3204,9 +3204,9 @@ impl App {
                 if std::mem::replace(&mut self.updating, true) {
                     return;
                 }
-                self.show_bar(Bar::Info, &format!("Getting Igris {}…", update::show(n.version)), "", "");
+                self.show_bar(Bar::Info, &format!("Getting Igris {}…", update::show(n)), "", "");
                 let h = WND.get().0 .0 as isize;
-                std::thread::spawn(move || mail(h, Mail::Installed(n.version, update::install(n, &x))));
+                std::thread::spawn(move || mail(h, Mail::Installed(n, update::install(n, &x))));
             }
             Cmd::Check => self.look(true),
             Cmd::Daily => {
@@ -3328,7 +3328,7 @@ impl App {
         if self.swapped {
             v.push(i("Restart to finish the update", Cmd::Update));
         } else if let Some(n) = self.newer {
-            v.push(i(&format!("Update to Igris {}", update::show(n.version)), Cmd::Update));
+            v.push(i(&format!("Update to Igris {}", update::show(n)), Cmd::Update));
         }
         v.push((">Updates".into(), None, false));
         v.push(i("+Check now", Cmd::Check));

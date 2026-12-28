@@ -2,8 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Updates. Igris reads one small signed note from its GitHub page, about once a day. Nothing is downloaded or changed until the person clicks.
-//! The note is signed with a key that never leaves the maintainer's PC, so a stolen GitHub account can't push a fake Igris.
+//! Updates. About once a day Igris asks its GitHub page which version is the newest. Nothing is downloaded or changed until the person clicks.
+//! Every Igris.exe ends with a signed note about itself. The key never leaves the maintainer's PC, so a stolen GitHub account can't push a fake Igris.
 use std::path::{Path, PathBuf};
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::{Networking::WinHttp::*, Security::Cryptography::*};
@@ -15,12 +15,10 @@ const KEY: &str = include_str!("../res/update.pub");
 const PAGE: &str = "https://github.com/Bshal/igris/releases";
 
 pub type Version = [u32; 3];
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Release {
-    pub version: Version,
-    hash: [u8; 32],
-    size: usize,
-}
+/// No Igris comes near this size. A bigger download is not ours.
+const MOST: usize = 32 << 20;
+/// How the note at the end of the file starts.
+const NOTE: &[u8] = b"igris-update 1\n";
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fail {
     /// GitHub couldn't be reached.
@@ -87,11 +85,14 @@ fn signed(body: &[u8], sig: &[u8; 64], key: &str) -> bool {
         ok
     }
 }
-/// Reads the note. The signature is checked before anything it says is believed.
-fn read(note: &[u8], key: &str) -> Option<Release> {
+/// The version of a genuine Igris.exe, or nothing. The signature is checked before anything the note says is believed.
+fn genuine(file: &[u8], key: &str) -> Option<Version> {
+    let tail = file.len().saturating_sub(512);
+    let at = tail + file[tail..].windows(NOTE.len()).rposition(|w| w == NOTE)?;
+    let (exe, note) = file.split_at(at);
     let s = std::str::from_utf8(note).ok()?;
     let (body, sig) = s.split_at(s.find("sig ")?);
-    let sig = unhex::<64>(sig.strip_prefix("sig ")?.trim_end())?;
+    let sig = unhex::<64>(sig.strip_prefix("sig ")?.strip_suffix('\n')?)?;
     if !signed(body.as_bytes(), &sig, key) {
         return None;
     }
@@ -99,12 +100,10 @@ fn read(note: &[u8], key: &str) -> Option<Release> {
     if l.next()? != "igris-update 1" {
         return None;
     }
-    let r = Release {
-        version: version(l.next()?.strip_prefix("version ")?)?,
-        hash: unhex(l.next()?.strip_prefix("sha256 ")?)?,
-        size: l.next()?.strip_prefix("size ")?.parse().ok()?,
-    };
-    l.next().is_none().then_some(r)
+    let v = version(l.next()?.strip_prefix("version ")?)?;
+    let hash = unhex::<32>(l.next()?.strip_prefix("sha256 ")?)?;
+    let size: usize = l.next()?.strip_prefix("size ")?.parse().ok()?;
+    (l.next().is_none() && exe.len() == size && sha256(exe) == Some(hash)).then_some(v)
 }
 
 struct Net(*mut core::ffi::c_void);
@@ -116,7 +115,8 @@ impl Drop for Net {
     }
 }
 /// Fetches one file, never more than `max` bytes. Redirects may not leave https (the Windows default). Sends no version, no cookie, no identifier.
-fn get(url: &str, max: usize) -> Result<Vec<u8>, Fail> {
+/// With no `max`, nothing is fetched: the answer is the address the page points to.
+fn get(url: &str, max: Option<usize>) -> Result<Vec<u8>, Fail> {
     let u = url::Url::parse(url).map_err(|_| Fail::Fake)?;
     let secure = u.scheme() == "https";
     if !secure && !cfg!(feature = "testing") {
@@ -134,8 +134,8 @@ fn get(url: &str, max: usize) -> Result<Vec<u8>, Fail> {
         let path = HSTRING::from(u.path());
         let r =
             live(WinHttpOpenRequest(c.0, w!("GET"), &path, PCWSTR::null(), PCWSTR::null(), std::ptr::null(), flags))?;
-        WinHttpSetOption(Some(r.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&WINHTTP_DISABLE_COOKIES.to_le_bytes()))
-            .map_err(off)?;
+        let without = WINHTTP_DISABLE_COOKIES | if max.is_none() { WINHTTP_DISABLE_REDIRECTS } else { 0 };
+        WinHttpSetOption(Some(r.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&without.to_le_bytes())).map_err(off)?;
         WinHttpSendRequest(r.0, None, None, 0, 0, 0).map_err(off)?;
         WinHttpReceiveResponse(r.0, std::ptr::null_mut()).map_err(off)?;
         let (mut code, mut n) = (0u32, 4u32);
@@ -148,6 +148,14 @@ fn get(url: &str, max: usize) -> Result<Vec<u8>, Fail> {
             std::ptr::null_mut(),
         )
         .map_err(off)?;
+        let Some(max) = max else {
+            let mut to = [0u16; 512];
+            let mut n = size_of_val(&to) as u32;
+            let at = Some(to.as_mut_ptr() as *mut _);
+            WinHttpQueryHeaders(r.0, WINHTTP_QUERY_LOCATION, PCWSTR::null(), at, &mut n, std::ptr::null_mut())
+                .map_err(off)?;
+            return Ok(String::from_utf16_lossy(&to[..n as usize / 2]).into_bytes());
+        };
         if code != 200 {
             return Err(Fail::Offline);
         }
@@ -166,21 +174,26 @@ fn get(url: &str, max: usize) -> Result<Vec<u8>, Fail> {
     }
 }
 
-/// Is there something newer? An older or equal note is ignored, so nobody can push people back to a version with a known hole.
-pub fn check() -> Result<Option<Release>, Fail> {
-    let (page, key) = source().ok_or(Fail::Offline)?;
-    let r = read(&get(&format!("{page}/latest/download/update.txt"), 1024)?, &key).ok_or(Fail::Fake)?;
-    Ok((r.version > current()).then_some(r))
+/// The version in an address such as `https://github.com/Bshal/igris/releases/tag/v1.2.3`.
+fn tagged(to: &[u8]) -> Option<Version> {
+    version(std::str::from_utf8(to).ok()?.rsplit_once("/tag/v")?.1)
+}
+/// Is there something newer? GitHub's address for the newest release points to its version. This is only a hint: `install` believes nothing but the signature.
+pub fn check() -> Result<Option<Version>, Fail> {
+    let (page, _) = source().ok_or(Fail::Offline)?;
+    let v = tagged(&get(&format!("{page}/latest"), None)?).ok_or(Fail::Offline)?;
+    Ok((v > current()).then_some(v))
 }
 /// Whether this build may look for updates by itself.
 pub fn ready() -> bool {
     source().is_some()
 }
 /// Downloads the new Igris, proves it is the signed one, and puts it where the running one is.
-pub fn install(r: Release, exe: &Path) -> Result<(), Fail> {
-    let (page, _) = source().ok_or(Fail::Offline)?;
-    let b = get(&format!("{page}/download/v{}/Igris.exe", show(r.version)), r.size)?;
-    if b.len() != r.size || sha256(&b) != Some(r.hash) {
+/// It must carry the promised version, and a newer one than this, so nobody can push people back to a version with a known hole.
+pub fn install(v: Version, exe: &Path) -> Result<(), Fail> {
+    let (page, key) = source().ok_or(Fail::Offline)?;
+    let b = get(&format!("{page}/download/v{}/Igris.exe", show(v)), Some(MOST))?;
+    if v <= current() || genuine(&b, &key) != Some(v) {
         return Err(Fail::Fake);
     }
     swap(exe, &b).map_err(|_| Fail::Folder)
@@ -226,35 +239,49 @@ mod tests {
     use super::*;
     // A throwaway key made for this test, and a note signed with it by the same Windows code that sign.ps1 uses.
     const TKEY: &str = include_str!("../tests/update/key.pub");
-    const NOTE: &str = include_str!("../tests/update/update.txt");
+    const SIGNED: &str = include_str!("../tests/update/update.txt");
 
     #[test]
     fn believes_only_what_was_signed() {
-        let r = read(NOTE.as_bytes(), TKEY).expect("a properly signed note");
-        assert_eq!((r.version, r.size), ([9, 8, 7], 12));
-        assert_eq!(Some(r.hash), sha256(b"hello igris\n"));
-        assert!(read(NOTE.as_bytes(), KEY).is_none(), "another key");
+        let file = |note: &str| [b"hello igris\n", note.as_bytes()].concat();
+        let good = file(SIGNED);
+        assert_eq!(genuine(&good, TKEY), Some([9, 8, 7]));
+        assert!(genuine(&good, KEY).is_none(), "another key");
+        assert!(genuine(b"hello igris\n", TKEY).is_none(), "no note");
+        assert!(genuine(b"", TKEY).is_none(), "nothing");
         for (a, b) in
             [("9.8.7", "9.8.8"), ("size 12", "size 13"), ("sha256 ", "sha256 0"), ("igris-update 1", "igris-update 2")]
         {
-            assert!(read(NOTE.replacen(a, b, 1).as_bytes(), TKEY).is_none(), "{a} changed");
+            assert!(genuine(&file(&SIGNED.replacen(a, b, 1)), TKEY).is_none(), "{a} changed");
         }
-        for i in 0..NOTE.trim_end().len() {
-            let mut b = NOTE.as_bytes().to_vec();
+        for i in 0..good.len() {
+            let mut b = good.clone();
             b[i] ^= 2;
-            assert!(read(&b, TKEY).is_none(), "byte {i} changed");
-            assert!(read(&NOTE.as_bytes()[..i], TKEY).is_none(), "cut at {i}");
+            assert!(genuine(&b, TKEY).is_none(), "byte {i} changed");
+            assert!(genuine(&good[..i], TKEY).is_none(), "cut at {i}");
+        }
+        for b in [[b"x", &good[..]].concat(), [&good[..], b"x"].concat(), [&good[..], &good[..]].concat()] {
+            assert!(genuine(&b, TKEY).is_none(), "something added");
+        }
+    }
+    #[test]
+    fn reads_the_version_from_the_address() {
+        let p = "https://github.com/Bshal/igris/releases";
+        assert_eq!(tagged(format!("{p}/tag/v0.4.2").as_bytes()), Some([0, 4, 2]));
+        for s in ["", "/tag/v", "/tag/v1.2", "/tag/v1.2.3/../x", "/tag/v1.2.3?x", "/v1.2.3"] {
+            assert_eq!(tagged(format!("{p}{s}").as_bytes()), None, "{s}");
         }
     }
     #[test]
     #[ignore = "needs the internet"]
     fn github_answers() {
-        let b = get(&format!("{PAGE}/download/v0.3.1/Igris.exe"), 2338816)
-            .expect("a published file, over https and a redirect");
-        let sum = get(&format!("{PAGE}/download/v0.3.1/Igris.exe.sha256"), 200).unwrap();
+        assert!(tagged(&get(&format!("{PAGE}/latest"), None).unwrap()) >= Some([0, 4, 1]));
+        let file = format!("{PAGE}/download/v0.3.1/Igris.exe");
+        let b = get(&file, Some(MOST)).expect("a published file, over https and a redirect");
+        let sum = get(&format!("{file}.sha256"), Some(200)).unwrap();
         assert_eq!(sha256(&b), unhex(&String::from_utf8(sum).unwrap()[..64]));
-        assert_eq!(get(&format!("{PAGE}/download/v0.3.1/Igris.exe"), 1000), Err(Fail::Fake), "bigger than promised");
-        assert_eq!(get(&format!("{PAGE}/download/v0.3.1/none"), 1000), Err(Fail::Offline));
+        assert_eq!(get(&file, Some(1000)), Err(Fail::Fake), "bigger than allowed");
+        assert_eq!(get(&format!("{PAGE}/download/v0.3.1/none"), Some(1000)), Err(Fail::Offline));
     }
     #[test]
     fn the_real_key_is_usable() {
