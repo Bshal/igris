@@ -8,7 +8,7 @@ memory: private memory of every process the browser started, 14 heavy sites open
 import http.server,os,statistics,subprocess,sys,tempfile,threading,time
 P=os.environ.get('ProgramFiles',''); X=os.environ.get('ProgramFiles(x86)','')
 EXE={'igris':os.path.abspath(sys.argv[1]),'chrome':P+r'\Google\Chrome\Application\chrome.exe','edge':X+r'\Microsoft\Edge\Application\msedge.exe','brave':P+r'\BraveSoftware\Brave-Browser\Application\brave.exe'}
-# the last ones stay awake in Igris, so the heaviest come last
+# the last ones stay awake in Igris, so four heavy ones come last
 U=["https://www.youtube.com/watch?v=aqz-KE-bpKQ","https://www.booking.com/","https://www.cnn.com/","https://www.theguardian.com/international","https://www.theverge.com/","https://www.espn.com/","https://www.amazon.com/","https://www.twitch.tv/","https://www.pinterest.com/ideas/","https://open.spotify.com/","https://www.ebay.com/","https://www.reddit.com/r/programming/","https://www.figma.com/","https://www.google.com/maps/@48.86,2.35,12z"]
 def cmd(b,d,u): return [EXE[b],'--data',d,u] if b=='igris' else [EXE[b],f'--user-data-dir={d}','--no-first-run','--no-default-browser-check','--disable-features=msEdgeFirstRunExperience' if b=='edge' else '--no-first-run',u]
 def run(b,d,u): return subprocess.Popen(cmd(b,d,u),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

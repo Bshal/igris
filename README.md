@@ -29,7 +29,7 @@ The same 14 heavy websites on the same laptop, including YouTube, Google Maps, R
 | Chrome | 3,955 MB | 0.52 s |
 | Brave | 4,032 MB | 1.17 s |
 
-Igris kept 4 tabs awake, the heaviest ones; the other browsers kept all 14. Your number depends on which tabs you use: with lighter tabs awake, Igris used 861 MB. Average of 2 runs on Windows 11, 16 GB. Opening time was measured with a simple test page. [Run the test yourself](tests/versus.py).
+Igris kept 4 tabs awake (Google Maps, Figma, Reddit and eBay); the other browsers kept all 14. Your number depends on which tabs you use: with lighter tabs awake, Igris used 861 MB. Average of 2 runs on Windows 11, 16 GB. Opening time was measured with a simple test page. [Run the test yourself](tests/versus.py).
 
 ## Private and safe
 
