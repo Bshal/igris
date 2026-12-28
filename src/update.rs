@@ -127,7 +127,8 @@ fn get(url: &str, max: usize) -> Result<Vec<u8>, Fail> {
     let off = |_| Fail::Offline;
     unsafe {
         let s = live(WinHttpOpen(w!("Igris"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
-        WinHttpSetTimeouts(s.0, 15000, 15000, 15000, 30000).map_err(off)?;
+        // GitHub answers from several addresses. If one is dead, Windows needs about 21 seconds to move on to the next, so connecting gets time for a few.
+        WinHttpSetTimeouts(s.0, 15000, 90000, 30000, 30000).map_err(off)?;
         let c = live(WinHttpConnect(s.0, &host, u.port_or_known_default().unwrap_or(443), 0))?;
         let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
         let path = HSTRING::from(u.path());
