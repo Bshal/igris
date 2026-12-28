@@ -13,5 +13,6 @@ New-Item -ItemType Directory -Force "$PSScriptRoot\dist" | Out-Null
 Copy-Item "$target\release\igris.exe" "$PSScriptRoot\dist\Igris.exe" -Force
 $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$PSScriptRoot\dist\Igris.exe"))
 if ($text -match [regex]::Escape($env:USERNAME)) { throw 'the exe still contains your Windows user name' }
-(Get-FileHash "$PSScriptRoot\dist\Igris.exe" -Algorithm SHA256).Hash.ToLower() + '  Igris.exe' | Set-Content "$PSScriptRoot\dist\Igris.exe.sha256" -Encoding ascii
+$hash = (Get-FileHash "$PSScriptRoot\dist\Igris.exe" -Algorithm SHA256).Hash.ToLower()
+[IO.File]::WriteAllText("$PSScriptRoot\dist\Igris.exe.sha256", "$hash  Igris.exe`n") # no Windows line ending, so sha256sum -c can read it
 Get-Item "$PSScriptRoot\dist\Igris.exe" | Select-Object Name, Length
