@@ -23,12 +23,14 @@ In most browsers, a tab is a running program. Open 50 and your laptop slows down
 
 The same 10 websites, opened on the same Windows 11 laptop with 16 GB of memory:
 
-| | Memory used | Processes |
-|---|---|---|
-| **Igris 0.2.0** | **661 to 695 MB** | 13 |
-| Chrome, fresh profile | 1,243 to 1,672 MB | 32 to 44 |
+| | Memory used | Processes | Time to first page |
+|---|---|---|---|
+| **Igris 0.2** | **668 to 702 MB** | 13 | 0.53 to 0.58 s |
+| Edge | 1,391 to 1,474 MB | 34 to 35 | 0.58 s |
+| Brave | 1,448 to 1,664 MB | 27 to 31 | 1.17 s |
+| Chrome | 1,529 to 1,775 MB | 37 to 52 | 0.52 s |
 
-That is about half the memory. Igris gets there by running 4 of the 10 pages and letting the others wait; Chrome had all 10 loaded. Two runs each, counting every process including the web engine. Your numbers will differ, so [run the test yourself](tests/versus_chrome.py).
+That is less than half the memory. Igris gets there by running 4 of the 10 pages and letting the others wait; the other browsers had all 10 loaded. Fresh profiles, two memory runs each, counting every process including the web engine. Igris opens about as fast as Chrome, not faster. Your numbers will differ, so [run the test yourself](tests/versus.py).
 
 With 500 saved pages, the Igris window still opens in about 60 milliseconds.
 
