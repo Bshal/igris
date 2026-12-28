@@ -238,7 +238,7 @@ struct Name {
     eyes: Vec<u32>,
     pic: Pic,
 }
-/// The sculpted name. The dots of the two i's are the knight's eyes, kept apart so they can glow and blink.
+/// The sculpted name. The dots of the two i's are two green eyes, kept apart so they can glow and blink.
 pub fn wordmark(dc: HDC, r: &RECT, back: u32, t: f32) {
     thread_local! { static NAME: std::cell::RefCell<Option<Name>> = Default::default(); }
     let h = r.bottom - r.top;

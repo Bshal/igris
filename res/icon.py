@@ -2,27 +2,19 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Draws the Igris helmet into res/igris.res, the icon inside the exe. Needs Pillow. Run it from this folder, and only when the emblem changes."""
+"""Draws the two green eyes of the Igris name into res/igris.res, the icon inside the exe. Needs Pillow. Run it from this folder, and only when the icon changes."""
 import io,struct; from PIL import Image,ImageDraw
-def curve(p):  # M/L/C on a 24-unit grid -> points
-    o=[]; t=p.split(); i=0
-    while i<len(t):
-        k=t[i]; n={'M':2,'L':2,'C':6}[k]; v=[float(a) for a in t[i+1:i+1+n]]; i+=n+1
-        if k=='C':
-            a=o[-1]; q=[a,(v[0],v[1]),(v[2],v[3]),(v[4],v[5])]
-            for m in range(1,33): u=m/32; w=((1-u)**3,3*u*(1-u)**2,3*u*u*(1-u),u**3); o.append(tuple(sum(w[z]*q[z][c] for z in range(4)) for c in(0,1)))
-        else: o.append((v[0],v[1]))
-    return o
-HELM='M 12 2.6 C 17.2 2.6 20 6.2 20 10.8 C 20 15.4 18.4 18.6 14.6 21.4 L 12 21.4 L 9.4 21.4 C 5.6 18.6 4 15.4 4 10.8 C 4 6.2 6.8 2.6 12 2.6'
+EYE=[(20,11),(63,41),(10,38)]; R=10  # corners of the left eye, traced from art/eyes.jpg, and how round they are; 73 wide, 51 high
 def draw(n):
-    S=n*8; im=Image.new('RGBA',(S,S)); d=ImageDraw.Draw(im); small=n<=24; bg=(19,21,22,255); d.rounded_rectangle((0,0,S-1,S-1),S*0.25,fill=bg)
-    k=S/(30 if not small else 24.5); o=(S-24*k)/2; at=lambda p:[(o+x*k,o+y*k) for x,y in curve(p)]
-    def stroke(p,w,c):
-        q=at(p); w=w*k; d.line(q,fill=c,width=max(1,round(w)),joint='curve')
-        for x,y in q: d.ellipse((x-w/2,y-w/2,x+w/2,y+w/2),fill=c)
-    d.polygon(at(HELM),fill=(232,239,237,255)); stroke('M 12 14 L 12 24',2.0 if not small else 2.4,bg)  # the slit below the eyes
-    for f in ('M 7.6 10.6 L 10.7 12.2','M 16.4 10.6 L 13.3 12.2'): stroke(f,4.0 if not small else 4.4,bg)
-    for f in ('M 7.6 10.6 L 10.7 12.2','M 16.4 10.6 L 13.3 12.2'): stroke(f,1.9 if not small else 2.3,(61,220,151,255))
+    S=n*8; tile=Image.new('L',(S,S)); ImageDraw.Draw(tile).rounded_rectangle((0,0,S-1,S-1),S*0.25,fill=255)
+    small=n<=24; gap=10 if small else 14; k=S*(0.86 if small else 0.74)/(146+gap); y=(S-51*k)/2; mask=Image.new('L',(S,S)); d=ImageDraw.Draw(mask)
+    for side in(-1,1):
+        q=[(S/2+side*(73+gap/2-px)*k,y+py*k) for px,py in EYE]; r=R*k; d.polygon(q,fill=255)
+        for a,b in zip(q,q[1:]+q[:1]): d.line((a,b),fill=255,width=round(2*r))
+        for a,b in q: d.ellipse((a-r,b-r,a+r,b+r),fill=255)
+    top,low=(98,255,190),(52,222,150); green=Image.new('RGB',(1,S))
+    for v in range(S): u=min(1,max(0,(v-y)/(51*k))); green.putpixel((0,v),tuple(round(a+(b-a)*u) for a,b in zip(top,low)))
+    im=Image.new('RGB',(S,S),(13,16,17)); im.paste(green.resize((S,S)),(0,0),mask); im.putalpha(tile)
     return im.resize((n,n),Image.LANCZOS)
 sizes=[16,20,24,32,48,64,256]; pn=[]
 for n in sizes: b=io.BytesIO(); draw(n).save(b,'PNG',optimize=True); pn.append(b.getvalue())
