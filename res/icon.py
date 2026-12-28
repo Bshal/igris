@@ -2,7 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Draws the Igris helmet into igris.ico and igris.res. Run only when the emblem changes."""
+"""Draws the Igris helmet into res/igris.res, the icon inside the exe. Needs Pillow. Run it from this folder, and only when the emblem changes."""
 import io,struct; from PIL import Image,ImageDraw
 def curve(p):  # M/L/C on a 24-unit grid -> points
     o=[]; t=p.split(); i=0
@@ -26,10 +26,7 @@ def draw(n):
     return im.resize((n,n),Image.LANCZOS)
 sizes=[16,20,24,32,48,64,256]; pn=[]
 for n in sizes: b=io.BytesIO(); draw(n).save(b,'PNG',optimize=True); pn.append(b.getvalue())
-off=6+16*len(sizes); o=struct.pack('<HHH',0,1,len(sizes))
-for n,p in zip(sizes,pn): o+=struct.pack('<BBBBHHII',n%256,n%256,0,0,1,32,len(p),off); off+=len(p)
-open('igris.ico','wb').write(o+b''.join(pn))
 def res(t,i,data): h=struct.pack('<IIHHHHIHHII',len(data),32,0xFFFF,t,0xFFFF,i,0,0x1010,0x409,0,0); return h+data+b'\0'*(-len(data)%4)
 r=struct.pack('<IIHHHHIHHII',0,32,0xFFFF,0,0xFFFF,0,0,0,0,0,0); g=struct.pack('<HHH',0,1,len(sizes))
 for i,(n,p) in enumerate(zip(sizes,pn),1): r+=res(3,i,p); g+=struct.pack('<BBBBHHIH',n%256,n%256,0,0,1,32,len(p),i)
-open('igris.res','wb').write(r+res(14,1,g)); draw(256).save('../Igris-icon.png'); print(sum(map(len,pn)),'bytes of icon')
+open('igris.res','wb').write(r+res(14,1,g)); print(sum(map(len,pn)),'bytes of icon')

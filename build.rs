@@ -4,10 +4,10 @@
 
 fn main() {
     let d = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    println!("cargo:rerun-if-changed=igris.manifest");
-    println!("cargo:rerun-if-changed=igris.res");
-    println!("cargo:rustc-link-arg-bins={d}\\igris.res");
+    println!("cargo:rerun-if-changed=res/igris.manifest");
+    println!("cargo:rerun-if-changed=res/igris.res");
+    println!("cargo:rustc-link-arg-bins={d}\\res\\igris.res");
     println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800"); // Windows parts load from System32 only, never from beside the program
-    println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{d}\\igris.manifest");
+    println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{d}\\res\\igris.manifest");
 }
