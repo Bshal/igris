@@ -109,7 +109,7 @@ def safety(exe):
     s=tempfile.mkdtemp(prefix='igrisc'); json.dump({'roots':{'bookmark_bar':{'type':'folder','name':'Bar','guid':'b','children':[{'type':'url','name':f'M{i}','guid':f'g{i}','url':f'https://s{i}.example/'} for i in range(300)]}}},open(s+'/Bookmarks','w')); c=sqlite3.connect(s+'/History'); c.execute('CREATE TABLE urls(id INTEGER PRIMARY KEY,url,title,visit_count,typed_count,last_visit_time,hidden)'); c.executemany('INSERT INTO urls VALUES(?,?,?,1,0,13400000000000000,0)',[(i,f'https://h{i}.example/','T') for i in range(5000)]); c.commit(); c.close(); t=time.time(); e.t('import '+s); e.wait(lambda:'300 bookmarks and 5000 history' in (e.dump()['bar'] or ''),what='import'); check(f'Chrome import into the running browser ({time.time()-t:.1f}s)',e.dump()['marks']==301); e.done()
 if __name__=='__main__':
     for g in sys.argv[2:] or ['lifecycle','unsaved','safety']:
-        try: globals()[g](sys.argv[1])
+        try: globals()[g](os.path.abspath(sys.argv[1]))
         except Exception as x: ok[1]+=1; print('FAIL',g,'stopped:',str(x)[:1800],flush=True)
     for e in Igris.all: e.p.poll() is None and subprocess.run(['taskkill','/F','/T','/PID',str(e.p.pid)],capture_output=True)
     print(f'{ok[0]} passed, {ok[1]} failed',flush=True); os._exit(ok[1]>0)

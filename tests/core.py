@@ -62,7 +62,7 @@ def web(x):
     import glob; p=glob.glob(e.d+'/Shield-*/rules.json')[0]; f.t('go '+B.H+'/c'); time.sleep(.5); f.close(); time.sleep(1); open(p,'w').write('[]'); g=B.Igris(x,d=e.d,fast=False); time.sleep(2.5); c('tampered ad list is repaired',len(open(p).read())>1000 and g.dump()['shield']); g.t('open '+B.H+'/d'); time.sleep(1); g.js("window.R=9;fetch('https://cdn.jsdelivr.net/npm/prebid.js@latest/dist/prebid.js',{mode:'no-cors',cache:'no-store'}).then(()=>R=1,()=>R=0)"); time.sleep(2); c('and blocks again',g.js('R')==0)
 if __name__=='__main__':
     for g in sys.argv[2:] or ['start','ads','scam','web','memory','popads']:
-        try: globals()[g](sys.argv[1])
+        try: globals()[g](B.os.path.abspath(sys.argv[1]))
         except Exception as z: print('FAIL',g,str(z)[:500],flush=True)
     for e in B.Igris.all: e.p.poll() is None and B.subprocess.run(['taskkill','/F','/T','/PID',str(e.p.pid)],capture_output=True)
     B.os._exit(0)

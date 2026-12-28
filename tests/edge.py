@@ -133,7 +133,7 @@ def plainhttp(x):
 def type_go(e,t): b=C.create_unicode_buffer(t); u.SendMessageW(edit(e),0x0C,0,C.cast(b,C.c_void_p)); e.t('find'); time.sleep(.2); u.PostMessageW(edit(e),0x100,0x0D,0)
 if __name__=='__main__':
     for g in sys.argv[2:] or ['spoof','downloads','links','closing','recover','restart','many','mini','card','smooth','chat','plainhttp']:
-        try: globals()[g](sys.argv[1])
+        try: globals()[g](B.os.path.abspath(sys.argv[1]))
         except Exception as x: B.ok[1]+=1; print('FAIL',g,'stopped:',repr(x)[:1500],flush=True)
     for e in Igris.all: e.p.poll() is None and subprocess.run(['taskkill','/F','/T','/PID',str(e.p.pid)],capture_output=True)
     print(f'{B.ok[0]} passed, {B.ok[1]} failed',flush=True); os._exit(B.ok[1]>0)
