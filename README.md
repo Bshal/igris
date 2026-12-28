@@ -2,7 +2,7 @@
 
 **Keep all your tabs open without slowing down your PC.**
 
-Igris is a free, open source web browser that puts the tabs you aren't using to sleep. In our test it used less than half the memory of Chrome. It also blocks ads and trackers. It is one small file (2 MB), with nothing to install and no account.
+Igris is a free, open source web browser that puts the tabs you aren't using to sleep. In our test it used about 60% less memory than other popular browsers. It also blocks ads and trackers. It is one small file (2 MB), with nothing to install and no account.
 
 [**Download Igris for Windows**](../../releases/latest)
 
@@ -18,18 +18,13 @@ Every open tab uses memory, even when you aren't looking at it. That is what slo
 - **Your work stays safe.** A tab stays awake if you are typing in it, on a call, playing sound, uploading or downloading.
 - **You can see the savings.** Igris shows how much memory it uses and the percentage it is saving.
 
-## Less than half the memory
+## About 60% less memory
 
-The same 14 heavy websites on the same laptop, including YouTube, Google Maps, Reddit, Amazon and Figma:
+That is what we measured against Chrome, Edge and Brave, with the same 14 heavy websites open on the same Windows 11 laptop. Igris kept 4 tabs awake; the others kept all 14.
 
-| Browser | Memory (RAM) | First page opens in |
-|---|---|---|
-| **Igris** | **1,614 MB** | 0.55 s |
-| Edge | 3,834 MB | 0.58 s |
-| Chrome | 3,955 MB | 0.52 s |
-| Brave | 4,032 MB | 1.17 s |
+Your result will depend on your PC and the tabs you use. [Run the test yourself](tests/versus.py).
 
-Igris kept 4 tabs awake (Google Maps, Figma, Reddit and eBay); the other browsers kept all 14. Your number depends on which tabs you use: with lighter tabs awake, Igris used 861 MB. Average of 2 runs on Windows 11, 16 GB. Opening time was measured with a simple test page. [Run the test yourself](tests/versus.py).
+Igris also opens quickly: a simple first page appears in about half a second.
 
 ## Private and safe
 
