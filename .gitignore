@@ -8,3 +8,4 @@ Engine/
 *.exe
 *.pdb
 dist/
+*.key

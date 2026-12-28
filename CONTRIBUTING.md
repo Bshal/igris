@@ -34,9 +34,10 @@ cargo build --profile quick --features testing
 python tests/browser.py target/quick/igris.exe
 python tests/edge.py target/quick/igris.exe
 python tests/core.py target/quick/igris.exe
+python tests/update.py target/quick/igris.exe
 ```
 
-The last three open and control a real Igris window, so leave the mouse and keyboard alone while they run. `core.py` needs the internet. To run one group, add its name: `python tests/edge.py target/quick/igris.exe downloads`.
+The last four open and control a real Igris window, so leave the mouse and keyboard alone while they run. `core.py` needs the internet. To run one group, add its name: `python tests/edge.py target/quick/igris.exe downloads`.
 
 ## What we accept
 

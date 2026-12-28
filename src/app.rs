@@ -52,6 +52,9 @@ pub enum Cmd {
     Passwords,
     Blocking,
     Card,
+    Update,
+    Check,
+    Daily,
     About,
     Menu,
     ClosePage(i64),
@@ -93,6 +96,8 @@ enum Bar {
     Held(i64, DlReq, Instant),
     Form(i64, String),
     Update,
+    /// A newer Igris is ready to download.
+    Newer,
     Card(PathBuf),
     Info,
 }
@@ -233,7 +238,16 @@ pub struct App {
     save_failed: bool,
     plain: bool,
     risks: Vec<(String, &'static str)>,
+    born: Instant,
+    newer: Option<update::Release>,
+    /// Looking for, or downloading, an update right now.
+    updating: bool,
+    /// The new Igris is in place and starts with the next restart.
+    swapped: bool,
+    settled: bool,
 }
+/// Once a day.
+const DAY: i64 = 24 * 3600;
 
 pub fn log(_s: &str) {
     #[cfg(feature = "testing")]
@@ -357,6 +371,11 @@ impl App {
             save_failed: false,
             plain: false,
             risks: vec![],
+            born: Instant::now(),
+            newer: None,
+            updating: false,
+            swapped: false,
+            settled: false,
             limits: if fast {
                 policy::Limits { budget: 4, grace: 1, suspend: 3, close: 9, nap: 3, tight: false }
             } else {
@@ -372,6 +391,12 @@ impl App {
             a.blank();
         }
         a.start_engine();
+        if let Some(v) = a.store.get("updated").filter(|v| !v.is_empty()) {
+            a.store.set("updated", "");
+            if v == env!("CARGO_PKG_VERSION") {
+                a.show_bar(Bar::Info, &format!("Igris was updated to {v}."), "OK", "");
+            }
+        }
         timer(T_TICK, if fast { 500 } else { 5000 });
         a
     }
@@ -926,6 +951,35 @@ impl App {
         }
     }
     /// Every page has answered: go, or say once what would be lost, naming how many pages it concerns.
+    /// Closes the normal way (it saves, and asks about unsent text), then opens again.
+    fn restart(&mut self) {
+        self.save();
+        RESTART.set(true);
+        post(Ev::CloseWindow)
+    }
+    /// Looks for a newer Igris on another thread. Only a small note is read; nothing is downloaded yet.
+    fn look(&mut self, asked: bool) {
+        if std::mem::replace(&mut self.updating, true) {
+            return;
+        }
+        let h = WND.get().0 .0 as isize;
+        std::thread::spawn(move || mail(h, Mail::Checked(update::check(), asked)));
+    }
+    fn look_daily(&mut self) {
+        if self.born.elapsed() < long(60) || self.swapped || !update::ready() {
+            return;
+        }
+        if !std::mem::replace(&mut self.settled, true) {
+            update::tidy();
+        }
+        if self.store.get("updates").as_deref() == Some("0") || self.updating || !matches!(self.bar, Bar::None) {
+            return;
+        }
+        let since = crate::store::now() - self.store.get("update_at").and_then(|s| s.parse().ok()).unwrap_or(0);
+        if !(0..DAY).contains(&since) {
+            self.look(false)
+        }
+    }
     fn leave(&mut self) {
         let v = std::mem::take(&mut self.risks);
         let Some((name, what)) = v.first() else {
@@ -943,6 +997,8 @@ impl App {
         self.after = Some(Box::new(move || {
             if win::ask(WND.get().0, "Close Igris?", &s) {
                 post(Ev::ReallyQuit)
+            } else {
+                RESTART.set(false)
             }
         }));
     }
@@ -1020,6 +1076,7 @@ impl App {
         #[cfg(feature = "testing")]
         TICKS.set(TICKS.get() + 1);
         engine::check_downloads();
+        self.look_daily();
         let mut li = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
         unsafe {
             let _ = GetLastInputInfo(&mut li);
@@ -1222,6 +1279,7 @@ impl App {
                         self.bar,
                         Bar::Perm(..)
                             | Bar::Update
+                            | Bar::Newer
                             | Bar::Card(_)
                             | Bar::Http(..)
                             | Bar::Held(..)
@@ -1698,6 +1756,16 @@ impl App {
                 ),
             );
             self.save();
+            if RESTART.get() {
+                if let Ok(x) = std::env::current_exe() {
+                    let _ = std::process::Command::new(x)
+                        .arg("--data")
+                        .arg(&self.dir)
+                        .arg("--after")
+                        .arg(std::process::id().to_string())
+                        .spawn();
+                }
+            }
             let _ = ShowWindow(h, SW_HIDE);
             self.drop_spare();
             for p in &mut self.pages {
@@ -2105,6 +2173,51 @@ impl App {
                     s.push_str(n);
                 }
                 self.show_bar(Bar::Info, &s, "OK", "")
+            }
+            Ev::Checked(r, asked) => {
+                self.updating = false;
+                // No connection: try again in an hour. Otherwise tomorrow, unless there is an update nobody has answered yet.
+                let at = crate::store::now() - if r == Err(update::Fail::Offline) { DAY - 3600 } else { 0 };
+                if !matches!(r, Ok(Some(_))) || asked {
+                    self.store.set("update_at", &at.to_string());
+                }
+                match r {
+                    Ok(Some(n)) => {
+                        self.newer = Some(n);
+                        if asked || matches!(self.bar, Bar::None) {
+                            let s = format!(
+                                "Igris {} is ready. Updating takes a few seconds and keeps your pages.",
+                                update::show(n.version)
+                            );
+                            self.show_bar(Bar::Newer, &s, "Update", "Later");
+                        }
+                    }
+                    Ok(None) if asked => self.show_bar(Bar::Info, "You have the newest Igris.", "OK", ""),
+                    Err(_) if asked => self.show_bar(
+                        Bar::Info,
+                        "Igris couldn't look for updates right now. Check your connection and try again later.",
+                        "OK",
+                        "",
+                    ),
+                    _ => {}
+                }
+            }
+            Ev::Installed(v, r) => {
+                self.updating = false;
+                let s = match r {
+                    Ok(()) => {
+                        self.swapped = true;
+                        self.store.set("updated", &update::show(v));
+                        self.clear_bar();
+                        self.restart();
+                        return;
+                    }
+                    Err(update::Fail::Offline) => "The update couldn't be downloaded. Nothing was changed. Try again later.",
+                    Err(update::Fail::Fake) => "The downloaded file isn't a genuine Igris, so it was thrown away. Nothing was changed.",
+                    Err(update::Fail::Folder) => "Igris can't replace itself in this folder. Move Igris.exe to a folder of your own, such as Documents, and try again.",
+                };
+                self.store.set("update_at", &crate::store::now().to_string());
+                self.show_bar(Bar::Info, s, "OK", "")
             }
             Ev::OpenUrl(u) => {
                 unsafe {
@@ -2749,21 +2862,13 @@ impl App {
                         }
                     }
                     Bar::Card(f) if !yes => crate::card::show(&f),
-                    Bar::Update if yes => {
-                        self.save();
-                        let d = self.dir.clone();
-                        self.after = Some(Box::new(move || {
-                            if let Ok(x) = std::env::current_exe() {
-                                let _ = std::process::Command::new(x)
-                                    .arg("--data")
-                                    .arg(d)
-                                    .arg("--after")
-                                    .arg(std::process::id().to_string())
-                                    .spawn();
-                            }
-                            post(Ev::CloseWindow)
-                        }));
+                    Bar::Update if yes => self.restart(),
+                    Bar::Newer if yes => {
+                        self.clear_bar();
+                        self.cmd(Cmd::Update);
+                        return;
                     }
+                    Bar::Newer => self.store.set("update_at", &crate::store::now().to_string()),
                     _ => {}
                 }
                 self.clear_bar();
@@ -3093,6 +3198,21 @@ impl App {
                     }
                 }
             }
+            Cmd::Update if self.swapped => self.restart(),
+            Cmd::Update => {
+                let (Some(n), Ok(x)) = (self.newer, std::env::current_exe()) else { return };
+                if std::mem::replace(&mut self.updating, true) {
+                    return;
+                }
+                self.show_bar(Bar::Info, &format!("Getting Igris {}…", update::show(n.version)), "", "");
+                let h = WND.get().0 .0 as isize;
+                std::thread::spawn(move || mail(h, Mail::Installed(n.version, update::install(n, &x))));
+            }
+            Cmd::Check => self.look(true),
+            Cmd::Daily => {
+                let off = self.store.get("updates").as_deref() == Some("0");
+                self.store.set("updates", if off { "1" } else { "0" })
+            }
             Cmd::About => {
                 let v = self
                     .env
@@ -3205,6 +3325,14 @@ impl App {
         v.push(("Offer to save passwords".into(), Some(Cmd::Passwords), self.passwords));
         v.push(i("Clear browsing data…\tCtrl+Shift+Del", Cmd::Clear));
         v.push(sep());
+        if self.swapped {
+            v.push(i("Restart to finish the update", Cmd::Update));
+        } else if let Some(n) = self.newer {
+            v.push(i(&format!("Update to Igris {}", update::show(n.version)), Cmd::Update));
+        }
+        v.push((">Updates".into(), None, false));
+        v.push(i("+Check now", Cmd::Check));
+        v.push(("+Check once a day".into(), Some(Cmd::Daily), self.store.get("updates").as_deref() != Some("0")));
         v.push(("Make an Igris Card".into(), self.pages.iter().any(|p| p.url.is_some()).then_some(Cmd::Card), false));
         v.push(i("About Igris", Cmd::About));
         self.run_menu(v)
@@ -3261,6 +3389,9 @@ impl App {
             "fwd" => self.step(false),
             "closepage" => self.close_page(act),
             "card" => self.cmd(Cmd::Card),
+            "check" => self.cmd(Cmd::Check),
+            "update" => self.cmd(Cmd::Update),
+            "daily" => self.cmd(Cmd::Daily),
             "reopen" => self.cmd(Cmd::Reopen),
             "keep" => self.cmd(Cmd::Keep),
             "type" => {

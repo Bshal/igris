@@ -5,3 +5,6 @@
 *.res binary
 *.ttf binary
 *.gif binary
+# signed text: these bytes must not change
+tests/update/* -text
+res/update.pub -text

@@ -13,6 +13,7 @@ mod import;
 mod policy;
 mod safeurl;
 mod store;
+mod update;
 mod win;
 use app::{App, Cmd, Row, RowKind};
 use std::{
@@ -73,6 +74,9 @@ pub enum Ev {
         reply: String,
     },
     Imported(import::Report),
+    /// What the look for a newer Igris found, and whether the person asked for it.
+    Checked(Result<Option<update::Release>, update::Fail>, bool),
+    Installed(update::Version, Result<(), update::Fail>),
     Barred {
         page: i64,
         gen: u32,
@@ -107,6 +111,8 @@ pub const WM_PUMP: u32 = WM_APP + 1;
 pub const WM_MAIL: u32 = WM_APP + 2;
 pub enum Mail {
     Imported(import::Report),
+    Checked(Result<Option<update::Release>, update::Fail>, bool),
+    Installed(update::Version, Result<(), update::Fail>),
     Barred(i64, u32, String),
 }
 pub static MAIL: std::sync::Mutex<Vec<Mail>> = std::sync::Mutex::new(vec![]);
@@ -254,7 +260,7 @@ thread_local! {
     static Q: RefCell<VecDeque<Ev>> = RefCell::default(); static APP: RefCell<Option<App>> = const { RefCell::new(None) }; pub static VIEW: RefCell<Option<View>> = const { RefCell::new(None) };
     pub static WND: Cell<(HWND, HWND, HWND, HWND)> = const { Cell::new((HWND(std::ptr::null_mut()), HWND(std::ptr::null_mut()), HWND(std::ptr::null_mut()), HWND(std::ptr::null_mut()))) }; // main, address, list, suggestions
     /// The safe answer is the bright button.
-    pub static RISKY: Cell<bool> = const { Cell::new(false) }; pub static LEAVING: Cell<bool> = const { Cell::new(false) }; pub static KEYMENU: Cell<bool> = const { Cell::new(false) }; pub static PAINTS: Cell<u64> = const { Cell::new(0) }; pub static TYPING: Cell<bool> = const { Cell::new(false) }; static AWAY: Cell<(bool, bool)> = const { Cell::new((false, false)) }; pub static QUIET: Cell<bool> = const { Cell::new(false) };
+    pub static RISKY: Cell<bool> = const { Cell::new(false) }; pub static LEAVING: Cell<bool> = const { Cell::new(false) }; pub static RESTART: Cell<bool> = const { Cell::new(false) }; pub static KEYMENU: Cell<bool> = const { Cell::new(false) }; pub static PAINTS: Cell<u64> = const { Cell::new(0) }; pub static TYPING: Cell<bool> = const { Cell::new(false) }; static AWAY: Cell<(bool, bool)> = const { Cell::new((false, false)) }; pub static QUIET: Cell<bool> = const { Cell::new(false) };
 }
 pub fn post(e: Ev) {
     Q.with_borrow_mut(|q| q.push_back(e));
@@ -756,6 +762,8 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 for x in v {
                     post(match x {
                         Mail::Imported(r) => Ev::Imported(r),
+                        Mail::Checked(r, asked) => Ev::Checked(r, asked),
+                        Mail::Installed(v, r) => Ev::Installed(v, r),
                         Mail::Barred(page, gen, host) => Ev::Barred { page, gen, host },
                     });
                 }
@@ -1189,7 +1197,7 @@ fn main() {
                 url = Some(x);
             }
         }
-        // Restarting for an engine update: wait for the old window to finish, however long its questions take.
+        // Restarting for an update: wait for the old window to finish, however long its questions take.
         if let Some(p) = after.and_then(|p| OpenProcess(PROCESS_SYNCHRONIZE, false, p).ok()) {
             WaitForSingleObject(p, INFINITE);
             let _ = CloseHandle(p);

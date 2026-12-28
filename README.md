@@ -38,13 +38,15 @@ Igris also opens quickly: a simple first page appears in about half a second.
 - Asks before it keeps a downloaded program, and refuses fake documents like `invoice.pdf.exe`.
 - Warns about known scam sites through Microsoft SmartScreen.
 - Has no account, no server and no usage tracking. Your history and bookmarks stay on your PC.
+- Only installs updates signed by the maintainer, so a fake one is refused.
 
 ## Good to know
 
 - **Switching from Chrome?** Your bookmarks and history come along. Passwords and extensions don't.
 - **Engine:** Microsoft Edge WebView2, based on Chromium and kept up to date by Windows.
 - **Windows only for now.** Made for Windows 11. It should also run on Windows 10, but that isn't tested yet. [Tell us](../../issues) if you try. There is no Mac or Linux version yet.
-- **Not there yet:** extensions and automatic updates.
+- **Updates take one click.** About once a day Igris asks GitHub if there is a newer version. It sends nothing about you or your browsing, and installs nothing until you click. You can turn this off in the menu.
+- **Not there yet:** extensions.
 - **Windows may warn you** when you open it, because the file isn't signed yet. A checksum is on the download page.
 - **Not an antivirus.** Keep yours on.
 
