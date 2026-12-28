@@ -20,9 +20,15 @@ Every open tab uses memory, even when you aren't looking at it. That is what slo
 
 ## About 60% less memory
 
-That is what we measured against Chrome, Edge and Brave, with the same 14 heavy websites open on the same Windows 11 laptop. Igris kept 4 tabs awake; the others kept all 14.
+With the same 14 heavy websites open on the same PC:
 
-Your result will depend on your PC and the tabs you use. [Run the test yourself](tests/versus.py).
+| Compared with | Igris uses |
+|---|---|
+| Edge | **58% less memory** |
+| Chrome | **59% less memory** |
+| Brave | **60% less memory** |
+
+Igris kept 4 tabs awake; the others kept all 14. Average of 2 runs on Windows 11. Your result will depend on your PC and the tabs you use. [Run the test yourself](tests/versus.py).
 
 Igris also opens quickly: a simple first page appears in about half a second.
 
