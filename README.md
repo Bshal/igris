@@ -6,7 +6,7 @@ Igris is a free, open source web browser that puts the tabs you aren't using to 
 
 [**Download Igris for Windows**](../../releases/latest)
 
-![Igris, a lightweight private web browser for Windows with a low memory tab sidebar](docs/preview.png)
+![Igris, a lightweight web browser for Windows: unused tabs go to sleep, memory use drops by half, and a fake file is blocked](docs/demo.gif)
 
 ## Why it is different
 
