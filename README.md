@@ -17,6 +17,8 @@ In most browsers, a tab is a running program. Open 50 and your laptop slows down
 - **Only 3 to 6 pages run at once.** Igris picks the number from your free memory. Pages it is protecting can add to that.
 - **Heavy pages sleep first.** A heavy page can sleep after 1 minute in the background. A light one gets 10.
 - **When every page sleeps, the web engine shuts down too.** Igris is then a tiny window with your list of pages.
+- **You can see what you save.** The corner of the window shows something like `4 running · 573 MB · saving 52%`. The percentage compares it with running your resting pages too, and counts only pages Igris has measured on your PC since it opened.
+- **Show it off.** *Make an Igris Card* in the menu copies a picture of your numbers, ready to paste into a post. It never contains a site, a title or an address, and nothing is sent.
 - **Your work is protected.** Igris keeps a page awake when it sees text you haven't sent, an upload, a download, a call or sound.
 
 ## Measured, not promised
@@ -93,7 +95,8 @@ The browser tests need Python 3 and drive the real browser.
 | `src/store.rs`, `src/import.rs` | saved pages, history, Chrome import |
 | `src/main.rs`, `src/brand.rs`, `src/win.rs` | the window, drawing, Windows helpers |
 | `shield/` | the block list |
-| `art/` | sources of the scene and the name |
+| `src/card.rs` | the Igris Card picture |
+| `art/`, `font/` | the new page's pictures and the font, built into the exe, and the tools that made the pictures |
 
 Your data stays in `%LOCALAPPDATA%\Igris` (or `--data <folder>`): `igris.db` holds pages, history and bookmarks; `Engine` holds cookies, cache and saved passwords.
 

@@ -110,6 +110,11 @@ def engines(e): return int(subprocess.run(['powershell','-NoProfile','-Command',
 def mini(x):
     e=Igris(x); e.open('/a'); e.js('scrollTo(0,1500)'); time.sleep(.3); e.t('minimise'); time.sleep(.4); check('minimised at the very moment of drawing: still noticed',e.dump()['mini'] and e.pg()['lean'],e.pg()); u.ShowWindow(e.h,9); time.sleep(.6); u.ShowWindow(e.h,6); time.sleep(4); check('minimised a moment: page is kept',e.pg('/a')['live']); e.wait(lambda:not e.pg('/a')['live'],25,'long minimise'); time.sleep(2); k=engines(e); check('minimised for long: the web engine is shut down',k==0,k); c=cpu(e); time.sleep(4); c=cpu(e)-c; check(f'and Igris uses {c/4*100:.2f}% of one core',c/4<.01,c)
     u.ShowWindow(e.h,9); e.wait(lambda:e.pg()['live'] and not e.pg()['loading'],what='restore'); time.sleep(.6); check('restored: page returns to its place',e.js('scrollY')==1500); e.done()
+def card(x):
+    e=Igris(x); d=lambda n:os.path.join(e.d,n); e.t('card'); time.sleep(.5); check('no pages: no card',not os.path.exists(d('Igris card.png')))
+    e.t('budget 2'); [e.open(p) for p in ('/a','/b','/c','/d')]; e.wait(lambda:sum(p['live'] for p in e.dump()['pages'])<=2,12)
+    t=time.perf_counter(); e.t('card'); e.wait(lambda:e.dump()['bar']); t=time.perf_counter()-t; b=open(d('Igris card.png'),'rb').read(); check(f'card is a 1600 by 900 picture, made in {t*1000:.0f} ms',b[:4]==b'\x89PNG' and (int.from_bytes(b[16:20],'big'),int.from_bytes(b[20:24],'big'))==(1600,900) and t<1.5,(len(b),t)); check('says it holds no sites','no sites' in (e.dump()['bar'] or ''),e.dump()['bar'])
+    e.t('card'); e.dump(); check('a second card never replaces the first',open(d('Igris card.png'),'rb').read()==b and os.path.exists(d('Igris card 2.png'))); check('the page still works',e.js('1+1')==2); e.done()
 def smooth(x):
     e=Igris(x,fast=False); u.keybd_event(0x87,0,0,0); u.keybd_event(0x87,0,2,0); u.SetForegroundWindow(e.h); time.sleep(1.5); front=u.GetForegroundWindow()&0xffffffff==e.h&0xffffffff; b=e.dump()['builds']; t=time.perf_counter(); 
     for i in range(60): u.SetWindowPos(e.h,0,0,0,900+i*8,700+i*3,0x16); time.sleep(.008)
@@ -127,7 +132,7 @@ def plainhttp(x):
     e.js("window.R={};for(const u of %s)fetch(u,{mode:'no-cors',cache:'no-store'}).then(()=>R[u]=1,()=>R[u]=0)"%json.dumps(y+z)); time.sleep(5); r=e.js('R'); check('sign-in, payment and are-you-human scripts load',all(r.get(k)==1 for k in y),r); check('trackers and coin miners do not',all(r.get(k)==0 for k in z),r); e.done()
 def type_go(e,t): b=C.create_unicode_buffer(t); u.SendMessageW(edit(e),0x0C,0,C.cast(b,C.c_void_p)); e.t('find'); time.sleep(.2); u.PostMessageW(edit(e),0x100,0x0D,0)
 if __name__=='__main__':
-    for g in sys.argv[2:] or ['spoof','downloads','links','closing','recover','restart','many','mini','smooth','chat','plainhttp']:
+    for g in sys.argv[2:] or ['spoof','downloads','links','closing','recover','restart','many','mini','card','smooth','chat','plainhttp']:
         try: globals()[g](sys.argv[1])
         except Exception as x: B.ok[1]+=1; print('FAIL',g,'stopped:',repr(x)[:1500],flush=True)
     for e in Igris.all: e.p.poll() is None and subprocess.run(['taskkill','/F','/T','/PID',str(e.p.pid)],capture_output=True)

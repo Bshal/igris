@@ -53,13 +53,13 @@ fn draw(dc: HDC, path: &str, x: f32, y: f32, s: f32, w: f32, c: u32) { unsafe {
 /// An icon `size` pixels wide in the middle of `r`.
 pub fn icon(dc: HDC, path: &str, r: &RECT, size: i32, c: u32) { let s = size as f32; draw(dc, path, ((r.left + r.right - size) / 2) as f32, ((r.top + r.bottom - size) / 2) as f32, s / 24., (s * 0.072).max(1.2), c) }
 
-fn blend(a: u32, b: u32, t: f32) -> u32 { let t = (t.clamp(0., 1.) * 256.) as u32; let (rb, g) = (0xFF00FF, 0x00FF00); ((a & rb) * (256 - t) + (b & rb) * t) >> 8 & rb | ((a & g) * (256 - t) + (b & g) * t) >> 8 & g }
+pub fn blend(a: u32, b: u32, t: f32) -> u32 { let t = (t.clamp(0., 1.) * 256.) as u32; let (rb, g) = (0xFF00FF, 0x00FF00); ((a & rb) * (256 - t) + (b & rb) * t) >> 8 & rb | ((a & g) * (256 - t) + (b & g) * t) >> 8 & g }
 pub fn now() -> f32 { static T: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new(); T.get_or_init(std::time::Instant::now).elapsed().as_secs_f32() }
 /// A picture in memory that can be written to directly and shown quickly.
-struct Pic { w: i32, h: i32, bmp: HBITMAP, px: *mut u32 }
+pub struct Pic { pub w: i32, pub h: i32, pub bmp: HBITMAP, px: *mut u32 }
 impl Drop for Pic { fn drop(&mut self) { unsafe { let _ = DeleteObject(self.bmp.into()); } } }
-impl Pic { fn new(w: i32, h: i32) -> Option<Pic> { unsafe { let bi = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; let mut px = null_mut(); let bmp = CreateDIBSection(None, &bi, DIB_RGB_COLORS, &mut px, None, 0).ok()?; (!px.is_null()).then_some(Pic { w, h, bmp, px: px as *mut u32 }) } }
-    fn dots(&mut self) -> &mut [u32] { unsafe { let _ = GdiFlush(); std::slice::from_raw_parts_mut(self.px, (self.w * self.h) as usize) } }
+impl Pic { pub fn new(w: i32, h: i32) -> Option<Pic> { unsafe { let bi = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; let mut px = null_mut(); let bmp = CreateDIBSection(None, &bi, DIB_RGB_COLORS, &mut px, None, 0).ok()?; (!px.is_null()).then_some(Pic { w, h, bmp, px: px as *mut u32 }) } }
+    pub fn dots(&mut self) -> &mut [u32] { unsafe { let _ = GdiFlush(); std::slice::from_raw_parts_mut(self.px, (self.w * self.h) as usize) } }
     fn show(&self, dc: HDC, x: i32, y: i32) { unsafe { let m = CreateCompatibleDC(Some(dc)); let o = SelectObject(m, self.bmp.into()); let _ = BitBlt(dc, x, y, self.w, self.h, Some(m), 0, 0, SRCCOPY); SelectObject(m, o); let _ = DeleteDC(m); } }
     /// The same picture at another width, standing on `bottom`.
     fn stretch(&self, dc: HDC, x: i32, bottom: i32, w: i32) { unsafe { let h = (self.h as i64 * w as i64 / self.w.max(1) as i64) as i32; let m = CreateCompatibleDC(Some(dc)); let o = SelectObject(m, self.bmp.into()); SetStretchBltMode(dc, COLORONCOLOR); let _ = StretchBlt(dc, x, bottom - h, w, h, Some(m), 0, 0, self.w, self.h, SRCCOPY); SelectObject(m, o); let _ = DeleteDC(m); } }
@@ -99,6 +99,8 @@ pub fn ground(dc: HDC, r: &RECT, k: f32, back: u32, accent: u32, t: f32, make: b
     let sh = h as usize; let b = h as f32; for i in 0..9 { let f = i as f32; let side = if i % 5 < 3 { f * 0.047 + 0.02 } else { 0.98 - f * 0.035 }; let life = (t * 0.05 + f * 0.371).fract(); let x = side * w as f32 + ((t * 0.31 + f * 1.9).sin() * 16. + life * 22.) * k; let y = b * (0.72 - life * 0.62); let glow = (life * std::f32::consts::PI).sin() * (0.62 + 0.38 * (t * 1.7 + f * 2.4).sin()); let rad = 6. * k;
         for yy in (y - rad).max(0.) as usize..((y + rad).max(0.) as usize + 1).min(sh) { for xx in (x - rad).max(0.) as usize..((x + rad).max(0.) as usize + 1).min(sw) { let q = ((xx as f32 + 0.5 - x).powi(2) + (yy as f32 + 0.5 - y).powi(2)).sqrt() / k; let a = (1.5 - q).clamp(0., 1.) * 0.7 + (1. - q / 6.).max(0.).powi(2) * 0.28; let p = &mut d[yy * sw + xx]; *p = blend(*p, accent, a * glow); } } }
     if fade < 1. { for p in d.iter_mut() { *p = blend(back, *p, fade); } } let s = &*s; s.pic.show(dc, r.left, r.bottom - h); true }) }
+/// The scene once, without wind, for a picture. The new page keeps its own.
+pub fn still_ground(dc: HDC, r: &RECT, back: u32, accent: u32) { let own = SCENE.take(); ground(dc, r, (r.right - r.left) as f32 / 1600., back, accent, 40., true, false); SCENE.set(own); }
 /// The scene has been drawn and has finished fading in.
 pub fn drawn() -> bool { SCENE.with_borrow(|s| s.as_ref().is_some_and(|s| now() - s.born > 0.8)) }
 /// A site is showing: let go of the scene.

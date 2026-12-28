@@ -197,10 +197,10 @@ pub fn lean(web: &ICoreWebView2, on: bool) { unsafe { if let Ok(w) = web.cast::<
 pub fn frame_id(web: &ICoreWebView2) -> u32 { unsafe { let mut id = 0; if let Ok(w) = web.cast::<ICoreWebView2_20>() { let _ = w.FrameId(&mut id); } id } }
 /// Memory of each page, embedded frames included, as (main frame id, bytes). A process shared by several pages is split between them.
 pub fn weigh(env: &ICoreWebView2Environment) { unsafe { let Ok(e) = env.cast::<ICoreWebView2Environment13>() else { return };
-    let _ = e.GetProcessExtendedInfos(&GetProcessExtendedInfosCompletedHandler::create(Box::new(|r, l| { let mut out: Vec<(u32, usize)> = vec![]; if let (Ok(()), Some(l)) = (r, l) { let mut n = 0; l.Count(&mut n)?;
+    let _ = e.GetProcessExtendedInfos(&GetProcessExtendedInfosCompletedHandler::create(Box::new(|r, l| { let mut out: Vec<(u32, usize, usize)> = vec![]; if let (Ok(()), Some(l)) = (r, l) { let mut n = 0; l.Count(&mut n)?;
         for i in 0..n { let p = l.GetValueAtIndex(i)?; let mut roots = vec![]; let Ok(f) = p.AssociatedFrameInfos().and_then(|f| f.GetIterator()) else { continue };
             while flag(|b| f.HasCurrent(b)) { let mut x = f.GetCurrent()?; while let Some(up) = x.cast::<ICoreWebView2FrameInfo2>().ok().and_then(|x| x.ParentFrameInfo().ok()) { x = up; } let mut id = 0; if let Ok(x) = x.cast::<ICoreWebView2FrameInfo2>() { let _ = x.FrameId(&mut id); } if !roots.contains(&id) { roots.push(id); } if !flag(|b| f.MoveNext(b)) { break; } }
-            if roots.is_empty() { continue; } let mut pid = 0; p.ProcessInfo()?.ProcessId(&mut pid)?; let m = crate::win::private_bytes(Some(pid as u32)) / roots.len(); for id in roots { match out.iter_mut().find(|o| o.0 == id) { Some(o) => o.1 += m, None => out.push((id, m)) } } } }
+            if roots.is_empty() { continue; } let mut pid = 0; p.ProcessInfo()?.ProcessId(&mut pid)?; let m = crate::win::private_bytes(Some(pid as u32)) / roots.len(); let own = if roots.len() == 1 { m } else { 0 }; for id in roots { match out.iter_mut().find(|o| o.0 == id) { Some(o) => { o.1 += m; o.2 += own; } None => out.push((id, m, own)) } } } }
         post(Ev::Weights(out)); Ok(()) }))); } }
 /// Private memory of every engine process, in bytes.
 pub fn memory(env: &ICoreWebView2Environment) -> (usize, i32) { unsafe {

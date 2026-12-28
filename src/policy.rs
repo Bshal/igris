@@ -43,11 +43,14 @@ pub fn plan(pages: &[P], l: Limits) -> Vec<Act> {
     out
 }
 
+/// How much less memory is in use than if the resting pages ran too, in percent.
+pub fn saving(used: usize, rested: usize) -> usize { if used == 0 { 0 } else { rested * 100 / (used + rested) } }
 #[cfg(test)]
 mod tests {
     use super::*;
     const L: Limits = Limits { budget: 4, grace: 10, suspend: 60, close: 600, nap: 60, tight: false };
     fn p(id: i64, hidden: u64, probe: Probe) -> P { P { id, visible: hidden == 0, protected: false, busy: false, hidden, probe, suspended: false, mb: 20, returns: 0 } }
+    #[test] fn saving_is_never_invented() { assert_eq!(saving(640, 2200), 77); assert_eq!(saving(640, 0), 0); assert_eq!(saving(0, 500), 0); assert_eq!(saving(500, 500), 50); }
     #[test] fn closes_oldest_over_budget() {
         let v = vec![p(1, 0, Probe::None), p(2, 20, Probe::Safe), p(3, 50, Probe::Safe), p(4, 40, Probe::Safe), p(5, 30, Probe::Safe)];
         assert_eq!(plan(&v, L), vec![Act::Close(3)]);

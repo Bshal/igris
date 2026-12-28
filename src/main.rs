@@ -5,7 +5,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 //! Igris: a tab is a saved place, not a running program.
 //! Windows messages and engine callbacks only queue events; `app.rs` handles them one at a time; painting reads the `View` snapshot.
-mod app; mod brand; mod engine; mod import; mod policy; mod safeurl; mod store; mod win;
+mod app; mod brand; mod card; mod engine; mod import; mod policy; mod safeurl; mod store; mod win;
 use app::{App, Cmd, Row, RowKind};
 use std::{cell::{Cell, RefCell}, collections::VecDeque, path::PathBuf};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -15,7 +15,7 @@ use windows::Win32::{Foundation::*, Graphics::Gdi::*, System::{Com::*, DataExcha
 
 pub enum Ev {
     Layout, Moved, Cmd(Cmd), Click { row: usize, close: bool }, Activate(usize), RowMenu(usize), MiddleClick(usize), AddrGo, AddrChange, AddrFocus, AddrBlur, AddrAway, Returned(bool), AddrEsc, AddrMove(i32), SuggClick(usize),
-    Button(i32), Timer(usize), EnvReady(Option<ICoreWebView2Environment>), EngineUpdate, Shield(Option<ICoreWebView2BrowserExtension>), ShieldSet, Weights(Vec<(u32, usize)>), ViewReady { page: i64, gen: u32, ctl: Option<ICoreWebView2Controller> }, Web { page: i64, gen: u32, ev: engine::WebEv },
+    Button(i32), Timer(usize), EnvReady(Option<ICoreWebView2Environment>), EngineUpdate, Shield(Option<ICoreWebView2BrowserExtension>), ShieldSet, Weights(Vec<(u32, usize, usize)>), ViewReady { page: i64, gen: u32, ctl: Option<ICoreWebView2Controller> }, Web { page: i64, gen: u32, ev: engine::WebEv },
     Asked { id: u64, kind: u8, reply: String }, Imported(import::Report), Barred { page: i64, gen: u32, host: String }, OpenUrl(String), CloseWindow, ReallyQuit, Theme, Dpi, Cleared(bool), Press(Hot), #[cfg(feature = "testing")] Test(String),
 }
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
