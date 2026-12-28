@@ -36,7 +36,7 @@ python tests/edge.py target/quick/igris.exe
 python tests/core.py target/quick/igris.exe
 ```
 
-The last three drive a real browser window, so leave the mouse and keyboard alone. `core.py` needs the internet. To run one group, add its name: `python tests/edge.py target/quick/igris.exe downloads`.
+The last three open and control a real Igris window, so leave the mouse and keyboard alone while they run. `core.py` needs the internet. To run one group, add its name: `python tests/edge.py target/quick/igris.exe downloads`.
 
 ## What we accept
 
@@ -45,11 +45,11 @@ A change goes in when all of these are true:
 1. **It does one thing**, and the pull request says why.
 2. **It stays light.** No new dependency without a strong reason. If it could affect memory or speed, show the numbers before and after with `tests/versus.py`.
 3. **It never weakens safety or privacy.** No tracking, no accounts, no data sent anywhere.
-4. **It never loses a person's work.** Unsent text and saved pages come first.
+4. **It never loses a person's work**, such as text they haven't sent or their saved tabs.
 5. **It is tested.** A bug fix comes with a test that fails without it.
-6. **You understand it.** AI tools are fine, but you must be able to explain every line.
+6. **You understand it.** You may use AI tools, but you must be able to explain every line.
 
-We will say no to toolbars, news feeds, sponsored content, crypto and anything that runs when nobody needs it.
+We will say no to toolbars, news feeds, sponsored content, crypto, or anything that keeps running in the background without a reason.
 
 ## How a change gets in
 

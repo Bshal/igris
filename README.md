@@ -1,8 +1,8 @@
 # Igris: the lightweight browser for Windows
 
-**100 tabs open. 4 running.**
+**Keep all your tabs open without slowing down your PC.**
 
-Igris is a fast, private, open source web browser that uses very little memory. It has a built-in ad blocker and tracker blocker, and it is one 2 MB file. Nothing to install, no account.
+Igris is a free, open source web browser that puts the tabs you aren't using to sleep. In our test it used less than half the memory of Chrome. It also blocks ads and trackers. It is one small file (2 MB), with nothing to install and no account.
 
 [**Download Igris for Windows**](../../releases/latest)
 
@@ -10,12 +10,13 @@ Igris is a fast, private, open source web browser that uses very little memory. 
 
 ## Why it is different
 
-In other browsers, a tab is a running program. **In Igris, a tab is a saved place.**
+Every open tab uses memory, even when you aren't looking at it. That is what slows a PC down.
 
-- **Only 3 to 6 pages run.** The rest sleep, and return to where you left them when you click.
-- **Heavy pages sleep first.** When every page sleeps, the web engine shuts down too.
-- **Your work stays safe.** A page with unsent text, a call, sound, an upload or a download is kept awake.
-- **You see what you save.** The corner of the window shows it live, like `4 running · 573 MB · saving 52%`.
+**Igris keeps only the tabs you are using awake, usually 3 to 6.** The others stay in your list, asleep. Click one and it opens where you left it.
+
+- **Tabs that use the most memory sleep first.**
+- **Your work stays safe.** A tab stays awake if you are typing in it, on a call, playing sound, uploading or downloading.
+- **You can see the savings.** Igris shows how much memory it uses and the percentage it is saving.
 
 ## Less than half the memory
 
@@ -28,7 +29,7 @@ The same 10 websites on the same laptop:
 | Brave | 1,556 MB | 1.17 s |
 | Chrome | 1,652 MB | 0.52 s |
 
-Igris ran 4 of the 10 pages; the others had all 10 loaded. Average of 2 runs with Igris 0.2 on Windows 11, 16 GB. [Run the test yourself](tests/versus.py).
+Igris kept 4 of the 10 tabs awake; the other browsers kept all 10. Average of 2 runs with Igris 0.2 on Windows 11, 16 GB. [Run the test yourself](tests/versus.py).
 
 ## Private and safe
 
@@ -41,8 +42,8 @@ Igris ran 4 of the 10 pages; the others had all 10 loaded. Average of 2 runs wit
 
 - **Switching from Chrome?** Your bookmarks and history come along. Passwords and extensions don't.
 - **Engine:** Microsoft Edge WebView2, based on Chromium and kept up to date by Windows.
-- **Windows 11.** It should also run on Windows 10, but nobody has tested that yet. [Tell us](../../issues) if you try.
-- **Not there yet:** extensions, automatic updates, Mac and Linux.
+- **Windows only for now.** Made for Windows 11. It should also run on Windows 10, but that isn't tested yet. [Tell us](../../issues) if you try. There is no Mac or Linux version yet.
+- **Not there yet:** extensions and automatic updates.
 - **Windows may warn you** when you open it, because the file isn't signed yet. A checksum is on the download page.
 - **Not an antivirus.** Keep yours on.
 
