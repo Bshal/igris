@@ -971,6 +971,7 @@ impl App {
         }
         if !std::mem::replace(&mut self.settled, true) {
             update::tidy();
+            crate::setup::refresh(&crate::setup::Place::new(&crate::base()));
         }
         if self.store.get("updates").as_deref() == Some("0") || self.updating || !matches!(self.bar, Bar::None) {
             return;

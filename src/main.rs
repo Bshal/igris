@@ -12,6 +12,7 @@ mod engine;
 mod import;
 mod policy;
 mod safeurl;
+mod setup;
 mod store;
 mod update;
 mod win;
@@ -1152,13 +1153,17 @@ fn built() -> usize {
         (b.add(pe + 8) as *const u32).read_unaligned() as usize
     }
 }
-/// An older Igris is open on the same pages: close it the normal way (it saves, and asks about unsent text) and take over. False if it is not older or stays open.
+/// An older Igris is open on the same pages: close it and take over. False if it is not older or stays open.
 fn replace_older(class: &HSTRING) -> bool {
     unsafe {
-        let Ok(h) = FindWindowW(class, PCWSTR::null()) else { return false };
-        if GetPropW(h, w!("IgrisBuilt")).0 as usize >= built() {
-            return false;
-        }
+        FindWindowW(class, PCWSTR::null()).is_ok_and(|h| (GetPropW(h, w!("IgrisBuilt")).0 as usize) < built())
+            && shut(class)
+    }
+}
+/// Closes the Igris with this window the normal way (it saves, and asks about unsent text). False if it stays open.
+fn shut(class: &HSTRING) -> bool {
+    unsafe {
+        let Ok(h) = FindWindowW(class, PCWSTR::null()) else { return true };
         let mut pid = 0;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return false };
@@ -1168,6 +1173,20 @@ fn replace_older(class: &HSTRING) -> bool {
         let _ = CloseHandle(p);
         gone
     }
+}
+fn base() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default()
+}
+fn full(d: &std::path::Path) -> PathBuf {
+    std::fs::canonicalize(d).map(|d| PathBuf::from(d.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap_or(d.into())
+}
+/// The window class of the Igris that uses this folder.
+fn class_of(dir: &std::path::Path) -> HSTRING {
+    HSTRING::from(format!("Igris{:x}", tag(dir)))
+}
+fn tag(dir: &std::path::Path) -> u64 {
+    let s = dir.to_string_lossy().to_lowercase();
+    s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
 }
 fn main() {
     unsafe {
@@ -1180,7 +1199,11 @@ fn main() {
                 std::env::remove_var(k);
             }
         }
-        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
+        let place = setup::Place::new(&base());
+        let base = place.base().to_path_buf();
+        if std::env::args().nth(1).as_deref() == Some("--uninstall") {
+            return setup::uninstall(&place);
+        }
         let (mut dir, mut url) = (base.join("Igris"), None);
         let mut own = true;
         let mut after = None;
@@ -1197,6 +1220,9 @@ fn main() {
                 url = Some(x);
             }
         }
+        if own && after.is_none() && !setup::first(&place, url.as_deref()) {
+            return;
+        }
         // Restarting for an update: wait for the old window to finish, however long its questions take.
         if let Some(p) = after.and_then(|p| OpenProcess(PROCESS_SYNCHRONIZE, false, p).ok()) {
             WaitForSingleObject(p, INFINITE);
@@ -1207,16 +1233,9 @@ fn main() {
             dir = base.join("Ebb");
         }
         let _ = std::fs::create_dir_all(&dir);
-        let dir = std::fs::canonicalize(&dir)
-            .map(|d| PathBuf::from(d.to_string_lossy().trim_start_matches(r"\\?\")))
-            .unwrap_or(dir);
+        let dir = full(&dir);
         // One browser per data folder: a second start hands its address to the first.
-        let tag = dir
-            .to_string_lossy()
-            .to_lowercase()
-            .bytes()
-            .fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-        let class = HSTRING::from(format!("Igris{tag:x}"));
+        let (tag, class) = (tag(&dir), class_of(&dir));
         if FindWindowW(&HSTRING::from(format!("Ebb{tag:x}")), PCWSTR::null()).is_ok() {
             tell(
                 HWND::default(),

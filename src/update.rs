@@ -32,7 +32,7 @@ pub enum Fail {
 pub fn show(v: Version) -> String {
     format!("{}.{}.{}", v[0], v[1], v[2])
 }
-fn version(s: &str) -> Option<Version> {
+pub fn version(s: &str) -> Option<Version> {
     let v: Vec<u32> = s.split('.').map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let v: Version = v.try_into().ok()?;
     (show(v) == s).then_some(v)
@@ -198,13 +198,13 @@ pub fn install(v: Version, exe: &Path) -> Result<(), Fail> {
     }
     swap(exe, &b).map_err(|_| Fail::Folder)
 }
-fn beside(exe: &Path, end: &str) -> PathBuf {
+pub fn beside(exe: &Path, end: &str) -> PathBuf {
     let mut s = exe.as_os_str().to_owned();
     s.push(end);
     s.into()
 }
 /// Windows lets a running program be renamed but not overwritten: the old one steps aside, and comes back if the new one can't take its place.
-fn swap(exe: &Path, b: &[u8]) -> std::io::Result<()> {
+pub fn swap(exe: &Path, b: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let (new, old) = (beside(exe, ".new"), beside(exe, ".old"));
     for f in [&new, &old] {
