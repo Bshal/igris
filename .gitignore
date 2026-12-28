@@ -1,0 +1,10 @@
+target/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.log
+Engine/
+*.exe
+*.pdb
+dist/
