@@ -20,16 +20,16 @@ Every open tab uses memory, even when you aren't looking at it. That is what slo
 
 ## Less than half the memory
 
-The same 10 websites on the same laptop:
+The same 14 heavy websites on the same laptop, including YouTube, Google Maps, Reddit, Amazon and Figma:
 
 | Browser | Memory (RAM) | First page opens in |
 |---|---|---|
-| **Igris** | **685 MB** | 0.55 s |
-| Edge | 1,433 MB | 0.58 s |
-| Brave | 1,556 MB | 1.17 s |
-| Chrome | 1,652 MB | 0.52 s |
+| **Igris** | **1,614 MB** | 0.55 s |
+| Edge | 3,834 MB | 0.58 s |
+| Chrome | 3,955 MB | 0.52 s |
+| Brave | 4,032 MB | 1.17 s |
 
-Igris kept 4 of the 10 tabs awake; the other browsers kept all 10. Average of 2 runs with Igris 0.2 on Windows 11, 16 GB. [Run the test yourself](tests/versus.py).
+Igris kept 4 tabs awake, the heaviest ones; the other browsers kept all 14. Your number depends on which tabs you use: with lighter tabs awake, Igris used 861 MB. Average of 2 runs on Windows 11, 16 GB. Opening time was measured with a simple test page. [Run the test yourself](tests/versus.py).
 
 ## Private and safe
 
